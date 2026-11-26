@@ -862,10 +862,6 @@ def super_cell(cell, ncopy, wrap_around=False):
     supcell = cell.copy(deep=False)
     supcell.a = np.einsum('i,ij->ij', ncopy, a)
     supcell.mesh = np.asarray(ncopy) * np.asarray(cell.mesh)
-    if isinstance(cell.magmom, np.ndarray):
-        supcell.magmom = cell.magmom.tolist() * np.prod(ncopy)
-    else:
-        supcell.magmom = cell.magmom * np.prod(ncopy)
     return _build_supcell_(supcell, cell, Ls)
 
 
@@ -907,6 +903,14 @@ def _build_supcell_(supcell, cell, Ls):
     supcell.atom = supcell._atom = list(zip(symbs, zip(x, y, z)))
     supcell.unit = 'B'
     supcell.enuc = None # reset nuclear energy
+
+    # magmom is tiled like the atoms above, one image after another. supcell may
+    # be a shallow copy of cell that shares the magmom list, so a new list is
+    # created instead of extending cell.magmom in place.
+    if isinstance(cell.magmom, np.ndarray):
+        supcell.magmom = cell.magmom.tolist() * nimgs
+    else:
+        supcell.magmom = cell.magmom * nimgs
 
     # Do not call supcell.build() to initialize supcell since it may normalize
     # the basis contraction coefficients

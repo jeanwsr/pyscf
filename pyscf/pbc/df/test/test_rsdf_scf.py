@@ -76,6 +76,22 @@ class KnownValues(unittest.TestCase):
         mf.kernel()
         self.assertAlmostEqual(mf.e_tot, -0.9840980585857037, 5)
 
+    def test_h2_jk_k211_symm(self):
+        # issue 2791: hybrid + RS density fitting with space group symmetry
+        cell_symm = pgto.Cell(
+            atom="H 0 0 0; H 0.75 0 0",
+            a = numpy.eye(3)*3,
+            basis={"H": [[0,(0.5,1.)],[1,(0.3,1.)]]},
+            space_group_symmetry=True,
+        )
+        cell_symm.verbose = 0
+        cell_symm.max_memory = 1000
+        cell_symm.build()
+        kpts = cell_symm.make_kpts([2,1,1], space_group_symmetry=True)
+        mf = pscf.KUKS(cell_symm, kpts, xc="pbe0").rs_density_fit()
+        mf.kernel()
+        self.assertAlmostEqual(mf.e_tot, -1.010527882143, 7)
+
 
 if __name__ == '__main__':
     print("Full Tests for rsdf scf")

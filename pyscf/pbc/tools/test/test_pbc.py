@@ -256,6 +256,40 @@ C  15.16687337 15.16687337 15.16687337
         self.assertAlmostEqual(lib.fp(cl2.atom_coords()), 4.791699273649499, 9)
         self.assertAlmostEqual(lib.fp(cl2._bas[:,gto.ATOM_OF]), -681.993543446207, 9)
 
+    def test_cell_plus_imgs_with_symm(self):
+        # issue 2791
+        cl1 = pbcgto.M(a = 1.4 * numpy.eye(3),
+                       atom ='''He .0 .0 .0''',
+                       basis = 'ccpvdz',
+                       space_group_symmetry=True,
+                       symmorphic=False)
+        cl2 = tools.cell_plus_imgs(cl1, [1,1,1])
+        self.assertEqual(cl2.natm, 27)
+        self.assertEqual(cl2.magmom, cl1.magmom * 27)
+
+    def test_supercell_magmom(self):
+        # issue 2791: magmom is stacked like the atoms, image by image
+        cell = pbcgto.Cell(
+            unit = 'angstrom',
+            a = '''0.000000     1.783500     1.783500
+                   1.783500     0.000000     1.783500
+                   1.783500     1.783500     0.000000''',
+            atom = 'C 1.337625 1.337625 1.337625; C 2.229375 2.229375 2.229375',
+            basis = 'gth-dzv', pseudo = 'gth-pbe',
+            magmom = [1, -1],
+            space_group_symmetry = True, symmorphic = False)
+        cell.build()
+        ref = cell.atom_coords() - cell.atom_coords()[0]
+        for scell in (tools.super_cell(cell, [3,1,2]), tools.cell_plus_imgs(cell, [1,1,1])):
+            nimgs = scell.natm // cell.natm
+            # each image is a translated copy of the reference cell
+            coords = scell.atom_coords().reshape(nimgs, cell.natm, 3)
+            numpy.testing.assert_allclose(coords - coords[:, :1], numpy.broadcast_to(ref, coords.shape),
+                                          atol = 1e-10)
+            self.assertEqual(scell.magmom, cell.magmom * nimgs)
+        # the reference cell is not modified
+        self.assertEqual(cell.magmom, [1, -1])
+
     def test_super_cell_ecp(self):
         from pyscf.pbc import scf as pbcscf
         cell = pbcgto.M(atom='He 0 0 0', a=np.eye(3)*3., basis='ccecp-ccpvdz', pseudo='ccecp',
